@@ -16,12 +16,17 @@ docker compose up -d
 5. Calculate median and p95 query latency and analyze the relationship between bucket count, tablet granularity, and performance.
 
 **E2 – HASH vs RANDOM bucketing under data skew**
-1. Generate an identical dataset of 1.5M rows with a deliberately skewed region distribution: 70%, 15%, 10%, and 5% across four regions.
-2. Not yet completed
-3. Measure data-loading time for both configurations.
-4. Not yet fully completed
-5. Record EXPLAIN plans, logical tablet counts, replica distribution across BEs, and row counts per tablet to evaluate data skew.
-6. Not yet fully completed
+1. Generate a deterministic dataset containing 1.5M rows with a skewed region_id distribution: 70%, 15%, 10%, and 5% across four regions.
+
+2. Create two otherwise identical Duplicate Key tables using 24 buckets and a replication factor of 3: one with DISTRIBUTED BY HASH(region_id) and the other with DISTRIBUTED BY RANDOM.
+
+3. Validate that both tables contain the same data and that all tablet replicas are consistent.
+
+4. Compare tablet row-count distribution, including the number of non-empty tablets, minimum and maximum rows, coefficient of variation (CV), and maximum-to-mean ratio.
+
+5. Benchmark full scans, dominant- and rare-region filters, and GROUP BY region_id, using two warm-ups and ten measured runs per query. Disable the query cache.
+
+6. Record EXPLAIN plans to compare bucket pruning, and calculate median and p95 query latency. Analyze the trade-off between data distribution balance and query pruning.
 
 **E3 – Pruning: partition + bucket**
 1. Create a partitioned and hash-bucketed `e3.events` table (`1.5M` rows, `7` daily range partitions, `12` hash buckets = `84` tablets).
