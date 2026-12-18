@@ -24,7 +24,7 @@ docker compose up -d
 
 4. Compare tablet row-count distribution, including the number of non-empty tablets, minimum and maximum rows, coefficient of variation (CV), and maximum-to-mean ratio.
 
-5. Benchmark full scans, dominant- and rare-region filters, and GROUP BY region_id, using two warm-ups and ten measured runs per query. Disable the query cache.
+5. Benchmark full scans, dominant- and rare-region filters, and GROUP BY region_id, using two warm-ups and ten measured runs per query.
 
 6. Record EXPLAIN plans to compare bucket pruning, and calculate median and p95 query latency. Analyze the trade-off between data distribution balance and query pruning.
 
