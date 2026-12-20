@@ -1,5 +1,3 @@
-"""Plot one E5 run:  uv run plot.py results/<run>   ->  results/<run>/timeline.png
-(+ results/<run>/colocation.png when the run recorded colocation state)"""
 import csv
 import sys
 from collections import defaultdict

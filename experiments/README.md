@@ -38,7 +38,8 @@ docker compose up -d
 2. Add a 4th BE.
 3. Record tablets per BE over time until balanced.
 4. Record the amount of data moved, and the time to converge.
-5. Measure query latency during rebalancing (run a background query loop).In 
+5. Measure query latency during rebalancing (run a background query loop).
+6. Analyze Join plan during rebalance. 
 
 
 **E6 – Failure and tablet replication recovery**
