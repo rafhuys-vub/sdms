@@ -1,0 +1,5 @@
+[3.82s] baseline for 30s: starrocks-be-0=10 starrocks-be-1=15 starrocks-be-2=15 stable=True join=COLOCATE
+[34.65s] ADD: docker compose --profile scaleout up -d --no-deps starrocks-be-3
+[41.29s] starrocks-be-3 alive
+[168.21s] first replica on starrocks-be-3
+[271.48s] converged (no change since 210.55s)

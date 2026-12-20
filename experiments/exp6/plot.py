@@ -1,8 +1,3 @@
-# /// script
-# requires-python = ">=3.10"
-# dependencies = ["matplotlib"]
-# ///
-"""Plot one E6 run: uv run plot_e6.py results/<run> -> results/<run>/timeline.png"""
 import csv
 import re
 import sys

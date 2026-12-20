@@ -19,6 +19,9 @@ RESULTS_PATH.mkdir(parents=True, exist_ok=True)
 STOP_QUERIES = threading.Event()
 TABLE = "e5.events"
 NEW_BE = "starrocks-be-3"
+COLO_WAIT = 60   # tablet_sched_colocate_balance_wait_system_stable_time_s (FE default 900)
+JOIN = (f"SELECT u.segment, count(*), sum(e.amount) FROM {TABLE} e JOIN {DB_NAME}.users u "
+        "ON e.user_id = u.user_id GROUP BY u.segment")
 
 
 def sql(statement):
@@ -54,6 +57,7 @@ def query_loop():
         f"SELECT category, count(*), sum(amount) FROM {TABLE} GROUP BY category",
         f"SELECT event_date, count(DISTINCT user_id) FROM {TABLE} GROUP BY event_date",
         f"SELECT count(*) FROM {TABLE} WHERE user_id = 42",
+        JOIN,
     ]
     with (RESULTS_PATH / "queries.csv").open("w", newline="") as f:
         writer = csv.writer(f)
@@ -102,15 +106,30 @@ def query_cluster_balance():
     return result
 
 
-def query_replica_distribution():
+def query_replica_distribution(table=TABLE):
     result = {}
     nodes_by_id = backends()
-    for line in sql(f"ADMIN SHOW REPLICA DISTRIBUTION FROM {TABLE}").splitlines():
+    for line in sql(f"ADMIN SHOW REPLICA DISTRIBUTION FROM {table}").splitlines():
         cols = line.split("\t")
         backend = nodes_by_id.get(cols[0])
         if backend:
             result[backend["host"]] = int(cols[1])
     return result
+
+
+def colocation_stable():
+    """IsStable of the colocation group containing e5.events (last column of /colocation_group)."""
+    for line in sql("SHOW PROC '/colocation_group'").splitlines():
+        cols = line.split("\t")
+        if "events" in cols[3].split(","):
+            return cols[-1].lower() == "true"
+    raise RuntimeError("e5.events is not in a colocation group (run COLOCATE=g_e5 ./gen_data.sh)")
+
+
+def join_method():
+    """Join strategy the planner picks for JOIN right now: COLOCATE, BUCKET_SHUFFLE, BROADCAST, ..."""
+    m = re.search(r"JOIN \((\w+)\)", sql(f"EXPLAIN {JOIN}"))
+    return m.group(1) if m else "?"
 
 
 def sample(writer, replica_file, scheduler_writer, scheduler_file):
@@ -120,12 +139,18 @@ def sample(writer, replica_file, scheduler_writer, scheduler_file):
     for host, replicas in distribution.items():
         writer.writerow([f"{now:.2f}", host, replicas])
     replica_file.flush()
+    with (RESULTS_PATH / "replicas_users.csv").open("a", newline="") as f:   # colocated dimension table
+        csv.writer(f).writerows([f"{now:.2f}", host, n]
+                                for host, n in query_replica_distribution(f"{DB_NAME}.users").items())
 
-    scheduler_writer.writerow([f"{now:.2f}", balance["pending_tablets"], balance["running_tablets"]])
+    stable, method = colocation_stable(), join_method()
+    scheduler_writer.writerow([f"{now:.2f}", balance["pending_tablets"], balance["running_tablets"],
+                               int(stable), method])
     scheduler_file.flush()
 
     text = " ".join(f"{host}={count}" for host, count in sorted(distribution.items()))
-    return text, distribution, balance["pending_tablets"] == 0 and balance["running_tablets"] == 0
+    idle = balance["pending_tablets"] == 0 and balance["running_tablets"] == 0 and stable
+    return f"{text} stable={stable} join={method}", distribution, idle
 
 
 def write_config():
@@ -133,6 +158,8 @@ def write_config():
         f"date: {datetime.now().astimezone().isoformat()}",
         "experiment: E5 scale-out; add one BE and wait for replica redistribution",
         "--- table", sql(f"SHOW CREATE TABLE {TABLE}"),
+        "--- users", sql(f"SHOW CREATE TABLE {DB_NAME}.users"),
+        "--- colocation groups", sql("SHOW PROC '/colocation_group'"),
         "--- partitions", sql("SELECT count(*) FROM information_schema.partitions_meta WHERE DB_NAME='e5' AND TABLE_NAME='events'"),
         "--- scheduler config", sql("ADMIN SHOW FRONTEND CONFIG LIKE 'tablet_sched%'")
     ]
@@ -150,11 +177,15 @@ def main():
     if NEW_BE in bs and bs[NEW_BE]["alive"]:
         raise RuntimeError(f"{NEW_BE} is already alive; start with a fresh 3-BE baseline")
     sql(f"SELECT count(*) FROM {TABLE}")
+    if not colocation_stable() or join_method() != "COLOCATE":
+        raise RuntimeError("colocation group not stable / join not COLOCATE before the experiment")
+    sql(f"ADMIN SET FRONTEND CONFIG ('tablet_sched_colocate_balance_wait_system_stable_time_s' = '{COLO_WAIT}')")
     log(f"start experiment with backends: {alive_backends}")
 
     write_config()
     (RESULTS_PATH / "replicas.csv").write_text("t,backend,replicas\n")
-    (RESULTS_PATH / "sched.csv").write_text("t,pending,running\n")
+    (RESULTS_PATH / "replicas_users.csv").write_text("t,backend,replicas\n")
+    (RESULTS_PATH / "sched.csv").write_text("t,pending,running,colocation_stable,join_method\n")
     (RESULTS_PATH / "events.txt").write_text("")
 
     query_thread = threading.Thread(target=query_loop, daemon=True)

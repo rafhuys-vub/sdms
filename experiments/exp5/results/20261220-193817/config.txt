@@ -1,0 +1,33 @@
+date: 2026-12-20T19:38:18.596573+01:00
+experiment: E5 scale-out; add one BE and wait for replica redistribution
+--- table
+events	CREATE TABLE `events` (\n  `event_date` date NOT NULL COMMENT "",\n  `user_id` bigint(20) NOT NULL COMMENT "",\n  `event_id` bigint(20) NOT NULL COMMENT "",\n  `category` varchar(16) NOT NULL COMMENT "",\n  `amount` decimal(12, 2) NOT NULL COMMENT "",\n  `payload` varchar(128) NOT NULL COMMENT ""\n) ENGINE=OLAP \nDUPLICATE KEY(`event_date`, `user_id`)\nPARTITION BY RANGE(`event_date`)\n(PARTITION p20240101 VALUES [("2024-01-01"), ("2024-01-02")),\nPARTITION p20240102 VALUES [("2024-01-02"), ("2024-01-03")),\nPARTITION p20240103 VALUES [("2024-01-03"), ("2024-01-04")),\nPARTITION p20240104 VALUES [("2024-01-04"), ("2024-01-05")),\nPARTITION p20240105 VALUES [("2024-01-05"), ("2024-01-06")))\nDISTRIBUTED BY HASH(`user_id`) BUCKETS 8 \nPROPERTIES (\n"colocate_with" = "g_e5",\n"compression" = "LZ4",\n"fast_schema_evolution" = "true",\n"replicated_storage" = "true",\n"replication_num" = "1"\n);
+--- users
+users	CREATE TABLE `users` (\n  `user_id` bigint(20) NOT NULL COMMENT "",\n  `segment` varchar(16) NOT NULL COMMENT "",\n  `country` varchar(4) NOT NULL COMMENT "",\n  `signup` date NOT NULL COMMENT ""\n) ENGINE=OLAP \nDUPLICATE KEY(`user_id`)\nDISTRIBUTED BY HASH(`user_id`) BUCKETS 8 \nPROPERTIES (\n"colocate_with" = "g_e5",\n"compression" = "LZ4",\n"fast_schema_evolution" = "true",\n"replicated_storage" = "true",\n"replication_num" = "1"\n);
+--- colocation groups
+10004.10012	10004_g_e5	10010, 10094	events, users	8	1	bigint(20)	true
+--- partitions
+5
+--- scheduler config
+tablet_sched_always_force_decommission_replica	[]	false	boolean	true	
+tablet_sched_balance_load_disk_safe_threshold	[balance_load_disk_safe_threshold]	0.5	double	true	
+tablet_sched_balance_load_score_threshold	[balance_load_score_threshold]	0.1	double	true	
+tablet_sched_be_down_tolerate_time_s	[]	900	long	true	
+tablet_sched_checker_interval_seconds	[]	20	int	false	
+tablet_sched_colocate_balance_high_prio_backends	[]	[]	long[]	true	
+tablet_sched_colocate_balance_wait_system_stable_time_s	[]	60	long	true	
+tablet_sched_colocate_be_down_tolerate_time_s	[]	43200	long	true	
+tablet_sched_consecutive_full_clone_delay_sec	[]	180	long	true	
+tablet_sched_disable_balance	[disable_balance]	false	boolean	true	
+tablet_sched_disable_colocate_balance	[disable_colocate_balance]	false	boolean	true	
+tablet_sched_disable_colocate_overall_balance	[]	true	boolean	true	
+tablet_sched_max_balancing_tablets	[max_balancing_tablets]	500	int	true	
+tablet_sched_max_clone_task_timeout_sec	[max_clone_task_timeout_sec]	7200	long	true	
+tablet_sched_max_migration_task_sent_once	[]	1000	int	true	
+tablet_sched_max_not_being_scheduled_interval_ms	[]	900000	long	true	
+tablet_sched_max_scheduling_tablets	[max_scheduling_tablets]	10000	int	true	
+tablet_sched_min_clone_task_timeout_sec	[min_clone_task_timeout_sec]	180	long	true	
+tablet_sched_num_based_balance_threshold_ratio	[]	0.5	double	true	
+tablet_sched_repair_delay_factor_second	[tablet_repair_delay_factor_second]	60	long	true	
+tablet_sched_slot_num_per_path	[schedule_slot_num_per_path]	8	int	true	
+tablet_sched_storage_cooldown_second	[storage_cooldown_second]	-1	long	true
