@@ -1,0 +1,3 @@
+strategy,table,logical_tablets,nonempty_tablets,min_rows,max_rows,mean_rows,stddev_rows,coefficient_variance,max_mean_ratio
+hash,events_hash,24,4,0,1050000,62500,212867.33,3.4059,16.8
+random,events_random,24,24,62453,62555,62500,29.45,0.0005,1.0

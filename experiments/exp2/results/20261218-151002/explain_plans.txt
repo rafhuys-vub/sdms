@@ -23,7 +23,7 @@ PLAN FRAGMENT 0
      partitions=1/1
      rollup: events_hash
      tabletRatio=1/24
-     tabletList=19318
+     tabletList=21979
      cardinality=375000
      avgRowSize=12.0
 
@@ -51,7 +51,7 @@ PLAN FRAGMENT 0
      partitions=1/1
      rollup: events_hash
      tabletRatio=1/24
-     tabletList=19358
+     tabletList=22019
      cardinality=375000
      avgRowSize=12.0
 
@@ -93,7 +93,7 @@ PLAN FRAGMENT 1
      partitions=1/1
      rollup: events_random
      tabletRatio=24/24
-     tabletList=19417,19421,19425,19429,19433,19437,19441,19445,19449,19453 ...
+     tabletList=22082,22086,22090,22094,22098,22102,22106,22110,22114,22118 ...
      cardinality=750000
      avgRowSize=2.0
 
@@ -135,6 +135,6 @@ PLAN FRAGMENT 1
      partitions=1/1
      rollup: events_random
      tabletRatio=24/24
-     tabletList=19417,19421,19425,19429,19433,19437,19441,19445,19449,19453 ...
+     tabletList=22082,22086,22090,22094,22098,22102,22106,22110,22114,22118 ...
      cardinality=750000
      avgRowSize=2.0

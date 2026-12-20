@@ -1,0 +1,62 @@
+[2026-12-18T15:10:02] Starting E2 - HASH vs RANDOM under data skew
+[2026-12-18T15:10:02] Checking StarRocks cluster
+[2026-12-18T15:10:02] Cluster ready: 3 alive backends
+[2026-12-18T15:10:02] Creating E2 database and source table
+[2026-12-18T15:10:04] Generating 1,500,000 deterministic skewed rows
+[2026-12-18T15:10:05] Source table validated: 1,500,000 rows
+[2026-12-18T15:10:05] Skew validated: {1: 1050000, 2: 225000, 3: 150000, 4: 75000}
+[2026-12-18T15:10:05] Creating HASH table: events_hash
+[2026-12-18T15:10:06] events_hash: loading source data
+[2026-12-18T15:10:07] events_hash: waiting for replica consistency
+[2026-12-18T15:10:08] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:10:40] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:11:12] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:11:45] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:12:17] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:12:50] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:13:22] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:13:55] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:14:27] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:15:00] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:15:32] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:16:04] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:16:37] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:17:09] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:17:42] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:18:14] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:18:47] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:19:19] events_hash: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:19:30] events_hash: replica consistency confirmed (24 tablets, 3 replicas each, 1,500,000 rows)
+[2026-12-18T15:19:30] events_hash: loaded 1,500,000 rows in 0.778s
+[2026-12-18T15:19:30] Creating RANDOM table: events_random
+[2026-12-18T15:19:31] events_random: loading source data
+[2026-12-18T15:19:32] events_random: waiting for replica consistency
+[2026-12-18T15:19:32] events_random: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:20:05] events_random: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:20:37] events_random: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:21:09] events_random: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:21:42] events_random: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:22:14] events_random: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:22:47] events_random: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:23:19] events_random: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:23:52] events_random: still waiting - Expected 1,500,000 logical rows, observed 0
+[2026-12-18T15:24:24] events_random: still waiting - 24 tablets, 72 replicas, 1,500,000 rows; successful check 1/2
+[2026-12-18T15:24:30] events_random: replica consistency confirmed (24 tablets, 3 replicas each, 1,500,000 rows)
+[2026-12-18T15:24:30] events_random: loaded 1,500,000 rows in 0.753s
+[2026-12-18T15:24:30] Validating data equivalence
+[2026-12-18T15:24:31] events_hash: data equivalence validated
+[2026-12-18T15:24:31] events_random: data equivalence validated
+[2026-12-18T15:24:31] Starting query benchmarks
+[2026-12-18T15:24:36] hash/full_scan: 10/10 successful, median=417.82ms, P95=444.14ms
+[2026-12-18T15:24:41] hash/dominant_region: 10/10 successful, median=418.86ms, P95=444.80ms
+[2026-12-18T15:24:46] hash/rare_region: 10/10 successful, median=399.27ms, P95=420.23ms
+[2026-12-18T15:24:51] hash/group_by_region: 10/10 successful, median=415.19ms, P95=445.55ms
+[2026-12-18T15:24:56] random/full_scan: 10/10 successful, median=406.27ms, P95=450.29ms
+[2026-12-18T15:25:01] random/dominant_region: 10/10 successful, median=419.86ms, P95=442.07ms
+[2026-12-18T15:25:06] random/rare_region: 10/10 successful, median=424.78ms, P95=459.66ms
+[2026-12-18T15:25:11] random/group_by_region: 10/10 successful, median=421.05ms, P95=463.90ms
+[2026-12-18T15:25:11] Collecting tablet statistics
+[2026-12-18T15:25:12] events_hash: 24 logical tablets, 72 physical replicas, 4 non-empty tablets
+[2026-12-18T15:25:12] events_random: 24 logical tablets, 72 physical replicas, 24 non-empty tablets
+[2026-12-18T15:25:12] Collecting EXPLAIN plans
+[2026-12-18T15:25:14] E2 completed successfully in 911.6s

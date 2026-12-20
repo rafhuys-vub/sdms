@@ -52,8 +52,9 @@ REPLICATION = 3
 WARMUPS = 2
 RUNS = 10
 
-REPLICA_TIMEOUT = 300
+REPLICA_TIMEOUT = 900
 POLL_INTERVAL = 5
+STABLE_POLLS = 2
 
 RESULTS = (
     ROOT
@@ -346,15 +347,15 @@ def create_source():
 # Replica consistency
 # ---------------------------------------------------------
 
-def wait_for_replica_consistency(table):
-    log(
-        f"{table}: waiting for replica consistency"
-    )
 
-    deadline = (
-        time.monotonic()
-        + REPLICA_TIMEOUT
-    )
+def wait_for_replica_consistency(table):
+    log(f"{table}: waiting for replica consistency")
+
+    deadline = time.monotonic() + REPLICA_TIMEOUT
+
+    consecutive_successes = 0
+    last_status = "No tablet metadata received yet"
+    last_log_time = 0
 
     while time.monotonic() < deadline:
 
@@ -363,6 +364,8 @@ def wait_for_replica_consistency(table):
         )
 
         if not rows:
+            last_status = "No tablet metadata available"
+            consecutive_successes = 0
             time.sleep(POLL_INTERVAL)
             continue
 
@@ -370,66 +373,121 @@ def wait_for_replica_consistency(table):
 
         for row in rows:
             tablets.setdefault(
-                row["TabletId"],
-                [],
+                row["TabletId"], []
             ).append(row)
 
         valid = len(tablets) == BUCKETS
+        reasons = []
 
-        if valid:
-
-            for replicas in tablets.values():
-
-                if len(replicas) != REPLICATION:
-                    valid = False
-                    break
-
-                backend_ids = {
-                    replica["BackendId"]
-                    for replica in replicas
-                }
-
-                row_counts = {
-                    int(replica["RowCount"])
-                    for replica in replicas
-                }
-
-                states = {
-                    replica["State"]
-                    for replica in replicas
-                }
-
-                if (
-                    len(backend_ids) != REPLICATION
-                    or len(row_counts) != 1
-                    or states != {"NORMAL"}
-                ):
-                    valid = False
-                    break
-
-        if valid:
-
-            logical_rows = sum(
-                int(replicas[0]["RowCount"])
-                for replicas in tablets.values()
+        if len(tablets) != BUCKETS:
+            reasons.append(
+                f"Expected {BUCKETS} tablets, found {len(tablets)}"
             )
 
-            if logical_rows == ROWS:
+        logical_rows = 0
 
-                log(
-                    f"{table}: replica consistency confirmed "
-                    f"({BUCKETS} tablets, "
-                    f"{REPLICATION} replicas each)"
+        for tablet_id, replicas in tablets.items():
+
+            if len(replicas) != REPLICATION:
+                valid = False
+                reasons.append(
+                    f"Tablet {tablet_id}: "
+                    f"expected {REPLICATION} replicas, "
+                    f"found {len(replicas)}"
+                )
+                continue
+
+            backend_ids = {
+                replica["BackendId"]
+                for replica in replicas
+            }
+
+            row_counts = {
+                int(replica["RowCount"])
+                for replica in replicas
+            }
+
+            states = {
+                replica["State"]
+                for replica in replicas
+            }
+
+            if "IsConsistent" not in replicas[0]:
+                valid = False
+                reasons.append(f"Tablet {tablet_id}: IsConsistent column is missing")
+
+            elif any(
+                replica["IsConsistent"].strip().lower() != "true"
+                for replica in replicas
+            ):
+                valid = False
+                reasons.append(f"Tablet {tablet_id}: one or more replicas are inconsistent")
+
+            if len(backend_ids) != REPLICATION:
+                valid = False
+                reasons.append(f"Tablet {tablet_id}: replicas are not on distinct backends")
+
+            if len(row_counts) != 1:
+                valid = False
+                reasons.append(
+                    f"Tablet {tablet_id}: replica row counts differ")
+
+            if states != {"NORMAL"}:
+                valid = False
+                reasons.append(
+                    f"Tablet {tablet_id}: "
+                    f"replica states are {states}"
                 )
 
-                return
+            if len(row_counts) == 1:
+                logical_rows += next(iter(row_counts))
+
+        if logical_rows != ROWS:
+            valid = False
+            reasons.append(
+                f"Expected {ROWS:,} logical rows, "
+                f"observed {logical_rows:,}"
+            )
+
+        if valid:
+            consecutive_successes += 1
+            last_status = (
+                f"{len(tablets)} tablets, "
+                f"{len(rows)} replicas, "
+                f"{logical_rows:,} rows; "
+                f"successful check "
+                f"{consecutive_successes}/{STABLE_POLLS}"
+            )
+        else:
+            consecutive_successes = 0
+            last_status = "; ".join(reasons[:5])
+
+        if consecutive_successes >= STABLE_POLLS:
+            log(
+                f"{table}: replica consistency confirmed "
+                f"({BUCKETS} tablets, "
+                f"{REPLICATION} replicas each, "
+                f"{logical_rows:,} rows)"
+            )
+            return
+
+        # Periodically report progress.
+        now = time.monotonic()
+
+        if now - last_log_time >= 30:
+            log(
+                f"{table}: still waiting - {last_status}"
+            )
+            last_log_time = now
 
         time.sleep(POLL_INTERVAL)
 
     raise TimeoutError(
         f"Replica consistency timeout for {table} "
-        f"after {REPLICA_TIMEOUT} seconds"
+        f"after {REPLICA_TIMEOUT} seconds. "
+        f"Last observed status: {last_status}"
     )
+
 
 
 # ---------------------------------------------------------
@@ -534,7 +592,7 @@ def create_and_load_tables():
         [
             "strategy",
             "table",
-            "load_time_seconds",
+            "insert_execution_seconds",
             "row_count",
         ],
         load_results,
@@ -773,6 +831,7 @@ def collect_tablet_stats():
 
     details = []
     stats = []
+    distribution_summary = []
 
     for strategy, table in TABLES.items():
 
@@ -841,6 +900,40 @@ def collect_tablet_stats():
             if count > 0
         )
 
+        # Calculate logical tablet row distribution.
+        # Replicas are counted only once per logical tablet
+
+        mean_rows = statistics.mean(logical_counts)
+        stddev_rows = statistics.pstdev(logical_counts)
+
+        min_rows = min(logical_counts)
+        max_rows = max(logical_counts)
+
+        coefficientOfVariation = (
+            stddev_rows / mean_rows
+            if mean_rows > 0
+            else 0
+        )
+
+        max_mean_ratio = (
+            max_rows / mean_rows
+            if mean_rows > 0
+            else 0
+        )
+
+        distribution_summary.append([
+            strategy,
+            table,
+            len(logical_counts),
+            nonempty,
+            min_rows,
+            max_rows,
+            round(mean_rows, 2),
+            round(stddev_rows, 2),
+            round(coefficientOfVariation, 4),
+            round(max_mean_ratio, 2),
+        ])
+
         for backend, replica_count in sorted(
             backend_counts.items()
         ):
@@ -887,6 +980,23 @@ def collect_tablet_stats():
             "replica_count",
         ],
         stats,
+    )
+
+    write_csv(
+        "tablet_distribution_summary.csv",
+        [
+            "strategy",
+            "table",
+            "logical_tablets",
+            "nonempty_tablets",
+            "min_rows",
+            "max_rows",
+            "mean_rows",
+            "stddev_rows",
+            "coefficient_variance",
+            "max_mean_ratio",
+        ],
+        distribution_summary,
     )
 
 

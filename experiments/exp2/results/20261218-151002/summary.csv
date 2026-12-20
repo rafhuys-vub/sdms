@@ -1,0 +1,9 @@
+strategy,query,runs,median_ms,p95_ms,min_ms,max_ms
+hash,full_scan,10,417.824,444.135,406.625,450.148
+hash,dominant_region,10,418.863,444.795,396.499,450.754
+hash,rare_region,10,399.274,420.23,385.566,431.26
+hash,group_by_region,10,415.19,445.555,401.457,449.338
+random,full_scan,10,406.269,450.293,384.758,450.373
+random,dominant_region,10,419.861,442.073,399.301,454.417
+random,rare_region,10,424.775,459.659,392.935,468.63
+random,group_by_region,10,421.045,463.904,403.693,476.12
